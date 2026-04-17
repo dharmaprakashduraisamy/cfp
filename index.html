@@ -1,0 +1,693 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CFP Portfolio Analyser</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Serif+Display:ital@0;1&family=DM+Mono:wght@400;500&family=Instrument+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root {
+  --ink:#0f0e0c;--paper:#f5f2eb;--cream:#ede9df;--line:#d6d0c4;
+  --accent:#b85c2a;--accent2:#2a6b4f;--accent3:#2955a0;
+  --muted:#7a7468;--warning:#c47c1a;--purple:#6b3fa0;
+  --serif:'DM Serif Display',Georgia,serif;
+  --sans:'Instrument Sans',sans-serif;
+  --mono:'DM Mono',monospace;
+}
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0;}
+body{background:var(--paper);color:var(--ink);font-family:var(--sans);font-size:14px;line-height:1.6;min-height:100vh;}
+header{border-bottom:2px solid var(--ink);padding:18px 28px 14px;display:flex;align-items:baseline;gap:18px;flex-wrap:wrap;}
+.logo{font-family:var(--serif);font-size:24px;letter-spacing:-.5px;}
+.logo span{color:var(--accent);font-style:italic;}
+.tagline{font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:2px;border-left:1px solid var(--line);padding-left:14px;}
+
+.phase-strip{display:flex;border-bottom:1px solid var(--line);}
+.phase-pill{flex:1;padding:9px 14px;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;border-right:1px solid var(--line);}
+.phase-pill:last-child{border-right:none;}
+.phase-pill.ph-accum{background:#edf6f1;color:var(--accent2);}
+.phase-pill.ph-coast{background:#fff8ed;color:var(--warning);}
+.phase-pill.ph-withdraw{background:#fdeee6;color:var(--accent);}
+.phase-pill .ph-val{font-family:var(--mono);font-size:12px;display:block;margin-top:1px;}
+
+.shell{display:grid;grid-template-columns:295px 1fr;min-height:calc(100vh - 108px);}
+.sidebar{border-right:1px solid var(--line);padding:18px 16px;background:var(--cream);overflow-y:auto;}
+.main{padding:18px 22px;overflow-x:hidden;}
+
+.sh{font-family:var(--serif);font-size:11px;text-transform:uppercase;letter-spacing:2px;color:var(--muted);margin:16px 0 9px;padding-bottom:4px;border-bottom:1px solid var(--line);}
+.sh:first-child{margin-top:0;}
+.sh.a{color:var(--accent2);border-color:var(--accent2);}
+.sh.c{color:var(--warning);border-color:var(--warning);}
+.sh.w{color:var(--accent);border-color:var(--accent);}
+
+.field{margin-bottom:11px;}
+.field label{display:block;font-size:10px;font-weight:600;text-transform:uppercase;letter-spacing:1px;color:var(--muted);margin-bottom:3px;}
+.field input[type=range]{width:100%;accent-color:var(--accent);height:3px;cursor:pointer;}
+.fr{display:flex;align-items:baseline;gap:7px;}
+.fv{font-family:var(--mono);font-size:14px;font-weight:500;color:var(--ink);min-width:72px;}
+.field input[type=number]{width:100%;border:1px solid var(--line);background:var(--paper);padding:5px 8px;font-family:var(--mono);font-size:12px;color:var(--ink);border-radius:4px;outline:none;}
+.field input[type=number]:focus{border-color:var(--accent);}
+
+.strat-btns{display:flex;flex-direction:column;gap:4px;}
+.sb{padding:6px 10px;border:1px solid var(--line);background:var(--paper);font-family:var(--sans);font-size:11px;cursor:pointer;text-align:left;border-radius:4px;transition:all .15s;color:var(--ink);}
+.sb .sn{font-weight:600;display:block;}.sb .sd{font-size:9px;color:var(--muted);margin-top:1px;}
+.sb:hover{border-color:var(--accent);background:#fff9f5;}
+.sb.active{border-color:var(--accent);background:#fff4ed;border-left:3px solid var(--accent);}
+.run-btn{width:100%;margin-top:14px;padding:10px;background:var(--ink);color:var(--paper);border:none;font-family:var(--sans);font-size:12px;font-weight:600;letter-spacing:1px;text-transform:uppercase;cursor:pointer;border-radius:4px;transition:background .15s;}
+.run-btn:hover{background:var(--accent);}
+
+.kpi-row{display:grid;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:6px;overflow:hidden;margin-bottom:18px;}
+.kpi{background:var(--paper);padding:11px 13px;}
+.kl{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);margin-bottom:2px;}
+.kv{font-family:var(--mono);font-size:16px;font-weight:500;color:var(--ink);}
+.kv.good{color:var(--accent2);}.kv.warn{color:var(--warning);}.kv.accent{color:var(--accent);}.kv.purple{color:var(--purple);}
+.ksub{font-size:9px;color:var(--muted);margin-top:1px;}
+
+.timeline{display:flex;margin-bottom:18px;border:1px solid var(--line);border-radius:6px;overflow:hidden;}
+.tl-phase{flex:1;padding:11px 13px;font-size:11px;border-right:1px solid var(--line);}
+.tl-phase:last-child{border-right:none;}
+.tl-phase.ph-accum{background:#f3faf7;}.tl-phase.ph-coast{background:#fffbf2;}.tl-phase.ph-withdraw{background:#fef6f2;}
+.tl-label{font-weight:600;font-size:9px;text-transform:uppercase;letter-spacing:1px;margin-bottom:3px;}
+.tl-label.a{color:var(--accent2);}.tl-label.c{color:var(--warning);}.tl-label.w{color:var(--accent);}
+.tl-val{font-family:var(--mono);font-size:13px;font-weight:500;}
+.tl-sub{font-size:10px;color:var(--muted);margin-top:1px;}
+
+.coast-grid{display:grid;grid-template-columns:repeat(6,1fr);gap:8px;margin-bottom:18px;}
+.coast-card{border:1px solid var(--line);border-radius:5px;padding:9px 10px;text-align:center;background:#fff;}
+.cc-yr{font-size:9px;text-transform:uppercase;letter-spacing:1px;color:var(--muted);}
+.cc-corpus{font-family:var(--mono);font-size:13px;font-weight:500;margin:2px 0;}
+.cc-income{font-size:11px;font-weight:600;color:var(--purple);}
+.coast-card.best{border-color:var(--accent2);background:#f0f8f4;}
+.coast-card.best .cc-corpus{color:var(--accent2);}
+
+.charts-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-bottom:18px;}
+.chart-card{background:#fff;border:1px solid var(--line);border-radius:6px;padding:13px;}
+.chart-card.full{grid-column:1/-1;}
+.ct{font-family:var(--serif);font-size:13px;margin-bottom:2px;}
+.cs{font-size:10px;color:var(--muted);margin-bottom:8px;}
+.cw{position:relative;width:100%;height:200px;}
+.cwt{position:relative;width:100%;height:290px;}
+.legend{display:flex;flex-wrap:wrap;gap:10px;margin-bottom:7px;}
+.li{display:flex;align-items:center;gap:4px;font-size:10px;color:var(--muted);}
+.ld{width:9px;height:9px;border-radius:2px;flex-shrink:0;}
+
+.mbadge-row{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:16px;}
+.mb{padding:4px 11px;border-radius:20px;font-size:10px;font-family:var(--mono);border:1px solid var(--line);background:var(--paper);}
+.mb.hit{background:#edf6f1;border-color:var(--accent2);color:var(--accent2);}
+.mb.miss{background:#fdf3ec;border-color:var(--accent);color:var(--accent);}
+.mb.coast{background:#fff8ed;border-color:var(--warning);color:var(--warning);}
+.mb.wd{background:#fdeee6;border-color:var(--accent);color:var(--accent);}
+
+.note{font-size:11px;background:#f5fbf8;border-left:3px solid var(--accent2);padding:7px 10px;border-radius:0 4px 4px 0;margin-bottom:14px;}
+.note strong{color:var(--accent2);}
+
+.tbl-wrap{overflow-x:auto;border:1px solid var(--line);border-radius:6px;background:#fff;}
+table{width:100%;border-collapse:collapse;font-size:11px;}
+thead th{font-size:9px;text-transform:uppercase;letter-spacing:1.5px;color:var(--muted);font-weight:600;padding:7px 9px;background:var(--cream);border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;}
+thead th:first-child{text-align:left;}
+tbody tr{border-bottom:1px solid var(--line);transition:background .1s;}
+tbody tr:hover{background:#fafaf7;}
+tbody tr.ra{background:#f8fcf9;}
+tbody tr.rc{background:#fffdf5;}
+tbody tr.rw{background:#fffaf7;}
+tbody tr.ms{border-left:3px solid var(--accent);}
+tbody tr.ms.hit{background:#eff8f3;border-left-color:var(--accent2);}
+tbody td{padding:6px 9px;text-align:right;font-family:var(--mono);font-size:10px;}
+tbody td:first-child{text-align:left;font-family:var(--sans);font-weight:500;font-size:10px;}
+.tag{display:inline-block;padding:1px 5px;border-radius:3px;font-size:9px;font-weight:600;}
+.ta{background:#daf0e5;color:#1a6b3e;}.tc{background:#fff0d0;color:#9a5e08;}
+.tw{background:#fde0d5;color:#8a2e10;}.th{background:#daf0e5;color:#1a6b3e;}
+.tm{background:#fde8da;color:#a33c14;}.ts{background:#fff3dc;color:#7a4e0a;}
+
+#xirr-box{display:none;background:var(--paper);border:1px solid var(--line);border-radius:4px;padding:8px 10px;margin-bottom:10px;font-size:11px;color:var(--muted);}
+.hint{font-size:10px;color:var(--muted);background:var(--paper);border-radius:4px;padding:7px 9px;border:1px solid var(--line);margin-bottom:10px;line-height:1.5;}
+
+@media(max-width:900px){
+  .shell{grid-template-columns:1fr;}
+  .sidebar{border-right:none;border-bottom:1px solid var(--line);}
+  .kpi-row{grid-template-columns:repeat(3,1fr)!important;}
+  .charts-grid,.coast-grid{grid-template-columns:1fr 1fr;}
+}
+</style>
+</head>
+<body>
+
+<header>
+  <div class="logo">Portfolio <span>Analyser</span></div>
+  <div class="tagline">CFP · 3-Phase Wealth Model</div>
+</header>
+
+<div class="phase-strip">
+  <div class="phase-pill ph-accum"><span>Phase 1 — Accumulation</span><span class="ph-val" id="ph1">Invest actively</span></div>
+  <div class="phase-pill ph-coast"><span>Phase 2 — Coast &amp; Wait</span><span class="ph-val" id="ph2">No new investment</span></div>
+  <div class="phase-pill ph-withdraw"><span>Phase 3 — Withdrawal</span><span class="ph-val" id="ph3">Systematic drawdown</span></div>
+</div>
+
+<div class="shell">
+<aside class="sidebar">
+
+  <div class="sh">Existing Portfolio</div>
+  <div class="field"><label>Current Portfolio Value (₹)</label>
+    <input type="number" id="existing" value="0" step="100000" placeholder="0 if starting fresh"></div>
+  <div class="field"><label>Original Cost (₹) <span style="font-weight:400">(for XIRR)</span></label>
+    <input type="number" id="existing-cost" value="0" step="100000"></div>
+  <div class="field"><label>Years held so far</label>
+    <div class="fr"><input type="range" id="existing-yrs" min="0" max="20" step="1" value="0"><span class="fv" id="existing-yrs-v">0 yrs</span></div></div>
+  <div id="xirr-box"><strong style="color:var(--ink)">XIRR estimate</strong>
+    <div style="margin-top:3px;font-family:var(--mono);font-size:12px;color:var(--accent2);" id="xirr-val">—</div></div>
+  <div class="field"><label>Portfolio CAGR going forward (%)</label>
+    <div class="fr"><input type="range" id="existing-cagr" min="0" max="30" step="0.5" value="0"><span class="fv" id="existing-cagr-v">0%</span></div></div>
+
+  <div class="sh a">Phase 1 — Accumulation</div>
+  <div class="field"><label>Fresh Lumpsum (₹)</label>
+    <input type="number" id="lumpsum" value="700000" step="50000"></div>
+  <div class="field"><label>Monthly SIP (₹)</label>
+    <div class="fr"><input type="range" id="sip" min="5000" max="300000" step="5000" value="15000"><span class="fv" id="sip-v">₹15,000</span></div></div>
+  <div class="field"><label>Annual Step-Up (%)</label>
+    <div class="fr"><input type="range" id="stepup" min="0" max="30" step="1" value="10"><span class="fv" id="stepup-v">10%</span></div></div>
+  <div class="field"><label>Invest until (years from now)</label>
+    <div class="fr"><input type="range" id="accum-yrs" min="1" max="35" step="1" value="13"><span class="fv" id="accum-yrs-v">13 yrs</span></div></div>
+
+  <div class="sh c">Phase 2 — Coast / Wait</div>
+  <div class="field"><label>Wait before withdrawal (years)</label>
+    <div class="fr"><input type="range" id="coast-yrs" min="0" max="15" step="1" value="5"><span class="fv" id="coast-yrs-v">5 yrs</span></div></div>
+  <div class="hint">No new investments during this period. Your corpus compounds freely — the longer you wait, the higher your monthly income.</div>
+
+  <div class="sh w">Phase 3 — Withdrawal</div>
+  <div class="field"><label>Safe Withdrawal Rate (% p.a.)</label>
+    <div class="fr"><input type="range" id="swr" min="2" max="8" step="0.25" value="4"><span class="fv" id="swr-v">4.0%</span></div></div>
+  <div class="field"><label>Post-retirement CAGR (%)</label>
+    <div class="fr"><input type="range" id="retire-cagr" min="6" max="16" step="0.5" value="10"><span class="fv" id="retire-cagr-v">10.0%</span></div></div>
+  <div class="field"><label>Withdrawal duration (years)</label>
+    <div class="fr"><input type="range" id="withdraw-yrs" min="10" max="40" step="1" value="25"><span class="fv" id="withdraw-yrs-v">25 yrs</span></div></div>
+
+  <div class="sh">Returns &amp; Goal</div>
+  <div class="field"><label>Accumulation CAGR (%)</label>
+    <div class="fr"><input type="range" id="cagr" min="6" max="24" step="0.5" value="16"><span class="fv" id="cagr-v">16.0%</span></div></div>
+  <div class="field"><label>Inflation Rate (%)</label>
+    <div class="fr"><input type="range" id="inflation" min="3" max="10" step="0.5" value="6"><span class="fv" id="inflation-v">6.0%</span></div></div>
+  <div class="field"><label>Target Corpus (₹ Cr)</label>
+    <div class="fr"><input type="range" id="target" min="1" max="200" step="1" value="50"><span class="fv" id="target-v">₹50 Cr</span></div></div>
+
+  <div class="sh">Strategy Preset</div>
+  <div class="strat-btns">
+    <button class="sb active" data-strat="aggressive" onclick="applyStrat(this)"><span class="sn">Aggressive Growth</span><span class="sd">Smallcap-heavy · 16% · 10% step-up</span></button>
+    <button class="sb" data-strat="balanced" onclick="applyStrat(this)"><span class="sn">Balanced</span><span class="sd">Flexi-cap · 13% · 7% step-up</span></button>
+    <button class="sb" data-strat="conservative" onclick="applyStrat(this)"><span class="sn">Conservative</span><span class="sd">Large-cap + Debt · 10% · 5% step-up</span></button>
+    <button class="sb" data-strat="hybrid" onclick="applyStrat(this)"><span class="sn">Hybrid Shift</span><span class="sd">Aggressive → Conservative at Yr 10</span></button>
+  </div>
+  <button class="run-btn" onclick="run()">Recalculate ↗</button>
+</aside>
+
+<main class="main">
+
+  <div class="kpi-row" style="grid-template-columns:repeat(7,1fr);">
+    <div class="kpi"><div class="kl">Existing Portfolio</div><div class="kv" id="k-existing">—</div><div class="ksub" id="k-xirr-sub">—</div></div>
+    <div class="kpi"><div class="kl">At Stop Investing</div><div class="kv good" id="k-accum-end">—</div><div class="ksub" id="k-accum-when">—</div></div>
+    <div class="kpi"><div class="kl">After Coasting</div><div class="kv accent" id="k-coast-end">—</div><div class="ksub" id="k-coast-when">—</div></div>
+    <div class="kpi"><div class="kl">Monthly Income</div><div class="kv purple" id="k-monthly">—</div><div class="ksub">at withdrawal start</div></div>
+    <div class="kpi"><div class="kl">Real Value</div><div class="kv" id="k-real">—</div><div class="ksub">inflation-adj</div></div>
+    <div class="kpi"><div class="kl">Wealth Multiple</div><div class="kv good" id="k-multiple">—</div><div class="ksub">corpus ÷ invested</div></div>
+    <div class="kpi"><div class="kl">Target Hit</div><div class="kv" id="k-hityear">—</div><div class="ksub" id="k-hitsub">—</div></div>
+  </div>
+
+  <!-- Phase timeline bar -->
+  <div class="timeline">
+    <div class="tl-phase ph-accum">
+      <div class="tl-label a">Phase 1 · Accumulation</div>
+      <div class="tl-val" id="tl1-corpus">—</div>
+      <div class="tl-sub" id="tl1-sub">—</div>
+    </div>
+    <div class="tl-phase ph-coast">
+      <div class="tl-label c">Phase 2 · Coast &amp; Wait</div>
+      <div class="tl-val" id="tl2-corpus">—</div>
+      <div class="tl-sub" id="tl2-sub">—</div>
+    </div>
+    <div class="tl-phase ph-withdraw">
+      <div class="tl-label w">Phase 3 · Withdrawal starts</div>
+      <div class="tl-val" id="tl3-corpus">—</div>
+      <div class="tl-sub" id="tl3-sub">—</div>
+    </div>
+  </div>
+
+  <!-- Milestone badges -->
+  <div id="milestone-badges" class="mbadge-row"></div>
+
+  <!-- Coast what-if -->
+  <div class="chart-card full" style="margin-bottom:16px;border:1px solid var(--line);border-radius:6px;padding:13px;background:#fff;">
+    <div class="ct">What if you coast for longer? — Income &amp; Corpus by Wait Period</div>
+    <div class="cs">Starting from end of accumulation phase · same accumulation CAGR during wait</div>
+    <div class="coast-grid" id="coast-grid"></div>
+  </div>
+
+  <!-- Main chart: full lifecycle -->
+  <div class="chart-card full" style="margin-bottom:16px;">
+    <div class="ct">Full Lifecycle — Accumulation → Coast → Withdrawal</div>
+    <div class="cs">Corpus trajectory across all three phases</div>
+    <div class="legend" id="legend-main"></div>
+    <div class="cwt"><canvas id="c-main" role="img" aria-label="Full lifecycle corpus chart"></canvas></div>
+  </div>
+
+  <div class="charts-grid">
+    <div class="chart-card">
+      <div class="ct">Invested vs Gains (Stacked)</div>
+      <div class="cs">What you put in vs what compounded — phased by color</div>
+      <div class="cw"><canvas id="c-stack" role="img" aria-label="Stacked invested vs gains"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="ct">Monthly Withdrawal Income</div>
+      <div class="cs">Nominal vs real (inflation-eroded) monthly income</div>
+      <div class="cw"><canvas id="c-withdraw" role="img" aria-label="Monthly withdrawal income"></canvas></div>
+    </div>
+    <div class="chart-card">
+      <div class="ct">SIP Step-Up Schedule</div>
+      <div class="cs">Monthly SIP during accumulation phase</div>
+      <div class="cw"><canvas id="c-sip" role="img" aria-label="SIP schedule"></canvas></div>
+    </div>
+    <div class="chart-card" id="existing-breakdown-card" style="display:none;">
+      <div class="ct">Portfolio Composition Today</div>
+      <div class="cs">Existing vs fresh lumpsum vs future SIPs</div>
+      <div style="display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-top:6px;">
+        <div style="position:relative;width:130px;height:130px;flex-shrink:0;"><canvas id="c-pie" role="img" aria-label="Portfolio donut"></canvas></div>
+        <div id="pie-legend" style="display:flex;flex-direction:column;gap:6px;font-size:11px;"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="note" id="strat-note"><strong>CFP Note:</strong> <span id="note-strat">—</span></div>
+
+  <!-- Full table -->
+  <div class="ct" style="margin-bottom:7px;">Year-by-Year Lifecycle Table</div>
+  <div class="tbl-wrap">
+    <table>
+      <thead><tr>
+        <th style="text-align:left">Year</th><th>Age</th><th>Phase</th>
+        <th>Monthly SIP</th><th>Cumul. Invested</th>
+        <th id="th-existing">Existing Portfolio</th>
+        <th id="th-new">Corpus</th>
+        <th>Total Corpus</th><th>Inflation-Adj</th>
+        <th>Real CAGR</th><th>Target %</th>
+        <th>Monthly Income</th><th>Milestone</th><th>Notes</th>
+      </tr></thead>
+      <tbody id="table-body"></tbody>
+    </table>
+  </div>
+
+</main>
+</div>
+
+<script>
+const fmt=n=>n>=1e7?'₹'+(n/1e7).toFixed(2)+' Cr':n>=1e5?'₹'+(n/1e5).toFixed(2)+' L':'₹'+Math.round(n).toLocaleString('en-IN');
+const fmtK=n=>n>=1e7?'₹'+(n/1e7).toFixed(1)+'Cr':n>=1e5?'₹'+(n/1e5).toFixed(0)+'L':'₹'+(n/1000).toFixed(0)+'k';
+const fmtM=n=>'₹'+Math.round(n).toLocaleString('en-IN');
+const pct=(a,b)=>((a/b)*100).toFixed(1)+'%';
+const g=id=>document.getElementById(id);
+const gv=id=>parseFloat(g(id).value)||0;
+
+const STRATS={
+  aggressive:{cagr:16,stepup:10,inflation:6,note:'Aggressive Growth · Smallcap-heavy · Nifty Next 50 + Midcap 150 + Smallcap 250'},
+  balanced:{cagr:13,stepup:7,inflation:6,note:'Balanced · Flexi-cap, Large + Mid blend'},
+  conservative:{cagr:10,stepup:5,inflation:6,note:'Conservative · Large-cap + Debt/Hybrid'},
+  hybrid:{cagr:16,stepup:10,inflation:6,note:'Hybrid Shift · Aggressive (Yrs 1-10) → Conservative (Yrs 11+)'}
+};
+
+function applyStrat(btn){
+  document.querySelectorAll('.sb').forEach(b=>b.classList.remove('active'));
+  btn.classList.add('active');
+  const s=STRATS[btn.dataset.strat];
+  g('cagr').value=s.cagr; g('stepup').value=s.stepup; g('inflation').value=s.inflation;
+  syncSliders(); run();
+}
+
+function syncSliders(){
+  g('sip-v').textContent='₹'+Number(g('sip').value).toLocaleString('en-IN');
+  g('stepup-v').textContent=g('stepup').value+'%';
+  g('cagr-v').textContent=parseFloat(g('cagr').value).toFixed(1)+'%';
+  g('inflation-v').textContent=parseFloat(g('inflation').value).toFixed(1)+'%';
+  g('target-v').textContent='₹'+g('target').value+' Cr';
+  g('accum-yrs-v').textContent=g('accum-yrs').value+' yrs';
+  g('coast-yrs-v').textContent=g('coast-yrs').value+' yrs';
+  g('swr-v').textContent=parseFloat(g('swr').value).toFixed(2)+'%';
+  g('retire-cagr-v').textContent=parseFloat(g('retire-cagr').value).toFixed(1)+'%';
+  g('withdraw-yrs-v').textContent=g('withdraw-yrs').value+' yrs';
+  g('existing-cagr-v').textContent=parseFloat(g('existing-cagr').value).toFixed(1)+'%';
+  g('existing-yrs-v').textContent=g('existing-yrs').value+' yrs';
+  // XIRR
+  const ev=gv('existing'),ec=gv('existing-cost'),ey=gv('existing-yrs');
+  if(ev>0&&ec>0&&ey>0){
+    g('xirr-box').style.display='block';
+    const xi=((Math.pow(ev/ec,1/ey)-1)*100).toFixed(1);
+    g('xirr-val').textContent=`XIRR ≈ ${xi}% p.a.  (${fmt(ec)} → ${fmt(ev)} in ${ey} yrs)`;
+    g('existing-cagr').value=Math.min(30,Math.max(0,parseFloat(xi)));
+    g('existing-cagr-v').textContent=parseFloat(xi).toFixed(1)+'%';
+  } else { g('xirr-box').style.display='none'; }
+}
+
+['sip','stepup','cagr','inflation','target','accum-yrs','coast-yrs','swr','retire-cagr','withdraw-yrs','existing-cagr','existing-yrs']
+  .forEach(id=>g(id).addEventListener('input',syncSliders));
+['existing','existing-cost','lumpsum'].forEach(id=>g(id).addEventListener('input',syncSliders));
+
+function calcAll(){
+  const lumpsum=gv('lumpsum');
+  const existingVal=gv('existing');
+  const existingCagr=gv('existing-cagr')/100;
+  const sipStart=gv('sip');
+  const stepup=gv('stepup')/100;
+  const cagrPct=gv('cagr')/100;
+  const inflation=gv('inflation')/100;
+  const accumYrs=parseInt(g('accum-yrs').value);
+  const coastYrs=parseInt(g('coast-yrs').value);
+  const swrPct=gv('swr')/100;
+  const retireCagr=gv('retire-cagr')/100;
+  const withdrawYrs=parseInt(g('withdraw-yrs').value);
+  const targetVal=gv('target')*1e7;
+  const isHybrid=document.querySelector('.sb.active')?.dataset.strat==='hybrid';
+  const existingCost=gv('existing-cost')||existingVal;
+
+  const rows=[];
+  let existingCorpus=existingVal;
+  let newCorpus=lumpsum;
+  let monthlySip=sipStart;
+  let newInvested=lumpsum;
+  const totalYears=accumYrs+coastYrs+withdrawYrs;
+
+  for(let y=1;y<=totalYears;y++){
+    let phase,rate=cagrPct,shift=null;
+    if(y<=accumYrs){
+      phase='accum';
+      if(isHybrid&&y>10){rate=0.10; if(y===11)shift='→ Conservative';}
+    } else if(y<=accumYrs+coastYrs){
+      phase='coast';
+      rate=isHybrid?0.10:cagrPct; // coast at same rate, 0 SIP
+    } else {
+      phase='withdraw';
+      rate=retireCagr;
+    }
+
+    existingCorpus=existingCorpus*(1+existingCagr);
+
+    if(phase==='accum'){
+      const mr=rate/12;
+      const sipFV=monthlySip*((Math.pow(1+mr,12)-1)/mr)*(1+mr);
+      newCorpus=newCorpus*(1+rate)+sipFV;
+      newInvested+=monthlySip*12;
+      monthlySip=monthlySip*(1+stepup);
+    } else {
+      newCorpus=newCorpus*(1+rate);
+    }
+
+    const corpus=existingCorpus+newCorpus;
+    const totalInvested=existingCost+newInvested;
+    const inflAdj=corpus/Math.pow(1+inflation,y);
+    const base=(existingVal+lumpsum)||1;
+    const realCAGR=((Math.pow(corpus/base,1/y)-1)*100);
+    const targetPct=(corpus/targetVal)*100;
+    const monthlyIncome=phase==='withdraw'?(corpus*swrPct/12):null;
+    const realMonthlyIncome=monthlyIncome?monthlyIncome/Math.pow(1+inflation,y):null;
+
+    // last-year SIP before step-up
+    const displaySip=phase==='accum'?(monthlySip/(1+stepup)):0;
+
+    let milestone=null;
+    [5,10,15,20,25,30,35].forEach(m=>{if(y===m)milestone=m+'-yr';});
+
+    rows.push({
+      year:y,phase,corpus,existingCorpus,newCorpus,
+      invested:totalInvested,newInvested,inflAdj,
+      monthlySip:displaySip,realCAGR,targetPct,
+      milestone,shift,rate:rate*100,
+      monthlyIncome,realMonthlyIncome
+    });
+  }
+  return{rows,accumYrs,coastYrs,withdrawYrs,targetVal,swrPct,existingVal,existingCost,lumpsum,cagrPct:cagrPct*100};
+}
+
+let charts={};
+function destroyCharts(){
+  ['c-main','c-stack','c-sip','c-withdraw','c-pie'].forEach(id=>{
+    if(charts[id]){charts[id].destroy();delete charts[id];}
+  });
+}
+
+function run(){
+  const D=calcAll();
+  const{rows,accumYrs,coastYrs,withdrawYrs,targetVal,swrPct,existingVal,existingCost,lumpsum,cagrPct}=D;
+  const inflation=gv('inflation')/100;
+  const targetCr=gv('target');
+
+  const accumEndRow=rows[accumYrs-1];
+  const coastEndRow=rows[accumYrs+coastYrs-1];
+  const firstWdRow=rows[accumYrs+coastYrs]||coastEndRow;
+  const hitRow=rows.find(r=>r.corpus>=targetVal);
+
+  // Phase strip
+  g('ph1').textContent=`Yrs 1–${accumYrs} · ${fmt(accumEndRow.corpus)}`;
+  g('ph2').textContent=coastYrs>0?`Yrs ${accumYrs+1}–${accumYrs+coastYrs} · ${fmt(coastEndRow.corpus)}`:'Disabled';
+  const mIncome=firstWdRow.monthlyIncome||(coastEndRow.corpus*swrPct/12);
+  g('ph3').textContent=`${fmtM(Math.round(mIncome))}/mo`;
+
+  // KPIs
+  g('k-existing').textContent=existingVal>0?fmt(existingVal):'—';
+  const ey2=gv('existing-yrs');
+  if(existingVal>0&&existingCost>0&&ey2>0){
+    const xi=((Math.pow(existingVal/existingCost,1/ey2)-1)*100).toFixed(1);
+    g('k-xirr-sub').textContent=`XIRR ≈ ${xi}%`;
+  } else g('k-xirr-sub').textContent=existingVal>0?'enter cost for XIRR':'not entered';
+
+  g('k-accum-end').textContent=fmt(accumEndRow.corpus);
+  g('k-accum-when').textContent=`yr ${accumYrs} · age ${37+accumYrs}`;
+  g('k-coast-end').textContent=fmt(coastEndRow.corpus);
+  g('k-coast-when').textContent=coastYrs>0?`yr ${accumYrs+coastYrs} · age ${37+accumYrs+coastYrs}`:'same as phase 1';
+  g('k-monthly').textContent=fmtM(Math.round(mIncome));
+  g('k-real').textContent=fmt(coastEndRow.inflAdj);
+  g('k-multiple').textContent=coastEndRow.invested>0?(coastEndRow.corpus/coastEndRow.invested).toFixed(2)+'x':'—';
+  if(hitRow){
+    g('k-hityear').textContent='Year '+hitRow.year;
+    g('k-hitsub').textContent='Phase: '+hitRow.phase;
+    g('k-hityear').className='kv '+(hitRow.phase==='accum'?'good':hitRow.phase==='coast'?'accent':'warn');
+  } else {
+    g('k-hityear').textContent='> horizon';
+    g('k-hityear').className='kv warn';
+    g('k-hitsub').textContent='Increase SIP or CAGR';
+  }
+
+  // Timeline
+  g('tl1-corpus').textContent=fmt(accumEndRow.corpus);
+  g('tl1-sub').textContent=`${accumYrs} yrs investing · final SIP ${fmtM(Math.round(rows.filter(r=>r.phase==='accum').slice(-1)[0].monthlySip))}/mo`;
+  g('tl2-corpus').textContent=coastYrs>0?fmt(coastEndRow.corpus):'—';
+  g('tl2-sub').textContent=coastYrs>0?`${coastYrs} yrs free growth · +${fmt(coastEndRow.corpus-accumEndRow.corpus)}`:'Set coast years > 0 to activate';
+  g('tl3-corpus').textContent=fmt(firstWdRow.corpus||coastEndRow.corpus);
+  g('tl3-sub').textContent=`${fmtM(Math.round(mIncome))}/mo at ${gv('swr')}% SWR`;
+
+  // Milestone badges
+  const bd=g('milestone-badges'); bd.innerHTML='';
+  [5,10,15,20,25,30,35].forEach(y=>{
+    const r=rows[y-1]; if(!r)return;
+    const hit=r.corpus>=targetVal;
+    const b=document.createElement('div');
+    b.className='mb '+(r.phase==='coast'?'coast':r.phase==='withdraw'?'wd':hit?'hit':'miss');
+    b.textContent=`Yr ${y} [${r.phase}]: ${fmtK(r.corpus)}${hit?' ✓':''}`;
+    b.title=`Real: ${fmtK(r.inflAdj)} | Target: ${r.targetPct.toFixed(0)}% | ${r.monthlyIncome?'Income: '+fmtM(Math.round(r.monthlyIncome))+'/mo':''}`;
+    bd.appendChild(b);
+  });
+
+  // Coast what-if grid
+  const cg=g('coast-grid'); cg.innerHTML='';
+  const coastOpts=[0,3,5,7,10,12,15];
+  const scenarios=coastOpts.map(c=>({
+    c, corpus:accumEndRow.corpus*Math.pow(1+cagrPct/100,c),
+    monthly:accumEndRow.corpus*Math.pow(1+cagrPct/100,c)*swrPct/12
+  }));
+  const maxCorpus=Math.max(...scenarios.map(s=>s.corpus));
+  scenarios.forEach(s=>{
+    const isBest=s.corpus===maxCorpus&&s.c>0;
+    const card=document.createElement('div');
+    card.className='coast-card'+(isBest?' best':'');
+    card.innerHTML=`
+      <div class="cc-yr">${s.c===0?'No wait':s.c+' yr wait'}</div>
+      <div class="cc-corpus">${fmtK(s.corpus)}</div>
+      <div class="cc-income">${fmtM(Math.round(s.monthly))}/mo</div>
+      <div style="font-size:9px;color:var(--muted);margin-top:2px;">${s.c===0?'Immediate':'+'+fmt(s.corpus-accumEndRow.corpus)+' extra'}</div>
+    `;
+    cg.appendChild(card);
+  });
+
+  // Strategy note
+  const sk=document.querySelector('.sb.active')?.dataset.strat||'aggressive';
+  g('note-strat').textContent=STRATS[sk].note+` · Accumulate ${accumYrs} yrs → Coast ${coastYrs} yrs → Withdraw ${gv('withdraw-yrs')} yrs @ ${gv('swr')}% SWR · Monthly income at start: ${fmtM(Math.round(mIncome))}/mo`;
+
+  // Table
+  const tbody=g('table-body'); tbody.innerHTML='';
+  g('th-existing').style.display=existingVal>0?'':'none';
+  g('th-new').textContent=existingVal>0?'New Corpus':'Corpus';
+
+  rows.forEach(r=>{
+    const tr=document.createElement('tr');
+    const hitT=r.corpus>=targetVal;
+    tr.className=(r.phase==='accum'?'ra':r.phase==='coast'?'rc':'rw')+(r.milestone?' ms'+(hitT?' hit':''):'');
+    const ptag=r.phase==='accum'?'<span class="tag ta">Invest</span>':r.phase==='coast'?'<span class="tag tc">Coast</span>':'<span class="tag tw">Withdraw</span>';
+    const mtag=r.milestone?`<span class="tag ${hitT?'th':'tm'}">${r.milestone} ${hitT?'✓':'✗'}</span>`:'';
+    const ntag=[
+      r.shift?`<span class="tag ts">${r.shift}</span>`:'',
+      r.year===accumYrs+1&&coastYrs>0?'<span class="tag tc">Coast starts</span>':'',
+      r.phase==='withdraw'&&r.year===accumYrs+coastYrs+1?'<span class="tag tw">Withdrawal starts</span>':''
+    ].join('');
+    tr.innerHTML=`
+      <td>Yr ${r.year}${r.milestone?' ★':''}</td>
+      <td>${37+r.year}</td>
+      <td>${ptag}</td>
+      <td>${r.phase==='accum'?fmtM(r.monthlySip):'—'}</td>
+      <td>${fmtK(r.invested)}</td>
+      <td>${existingVal>0?fmtK(r.existingCorpus):'—'}</td>
+      <td>${existingVal>0?fmtK(r.newCorpus):fmtK(r.corpus)}</td>
+      <td>${fmtK(r.corpus)}</td>
+      <td>${fmtK(r.inflAdj)}</td>
+      <td>${r.realCAGR.toFixed(1)}%</td>
+      <td>${r.targetPct.toFixed(0)}%</td>
+      <td>${r.monthlyIncome?`<span style="color:var(--purple);font-weight:600;">${fmtM(Math.round(r.monthlyIncome))}</span>`:'—'}</td>
+      <td>${mtag}</td>
+      <td>${ntag}</td>
+    `;
+    tbody.appendChild(tr);
+  });
+
+  // ── Charts ──
+  destroyCharts();
+  const labels=rows.map(r=>`Yr ${r.year}`);
+  const nomData=rows.map(r=>r.corpus);
+  const realData=rows.map(r=>r.inflAdj);
+  const invData=rows.map(r=>r.invested);
+  const targetLine=rows.map(()=>targetVal);
+  const targetCrLocal=targetCr;
+
+  g('legend-main').innerHTML=`
+    <div class="li"><div class="ld" style="background:#2955a0"></div>Total corpus</div>
+    <div class="li"><div class="ld" style="background:#2a6b4f;opacity:.7"></div>Inflation-adj</div>
+    <div class="li"><div class="ld" style="background:#bbb;opacity:.5"></div>Total invested</div>
+    <div class="li"><div class="ld" style="background:transparent;border:1.5px dashed #b85c2a"></div>Target ₹${targetCrLocal}Cr</div>
+    <div class="li" style="color:var(--accent2);">▓ Green=Accumulate</div>
+    <div class="li" style="color:var(--warning);">▓ Amber=Coast</div>
+    <div class="li" style="color:var(--accent);">▓ Orange=Withdraw</div>
+  `;
+
+  charts['c-main']=new Chart(g('c-main'),{
+    type:'line',
+    data:{labels,datasets:[
+      {label:'Total',data:nomData,borderColor:'#2955a0',
+        backgroundColor:ctx=>{
+          const i=ctx.dataIndex;if(i===undefined)return 'rgba(41,85,160,0.06)';
+          const p=rows[i].phase;
+          return p==='accum'?'rgba(42,107,79,0.07)':p==='coast'?'rgba(196,124,26,0.09)':'rgba(184,92,42,0.07)';
+        },
+        fill:true,tension:0.3,pointRadius:0,borderWidth:2.5},
+      {label:'Real',data:realData,borderColor:'#2a6b4f',fill:false,tension:0.3,pointRadius:0,borderWidth:1.6,borderDash:[4,2]},
+      {label:'Invested',data:invData,borderColor:'#ccc',fill:false,tension:0,pointRadius:0,borderWidth:1.2,borderDash:[3,3]},
+      {label:'Target',data:targetLine,borderColor:'#b85c2a',fill:false,tension:0,pointRadius:0,borderWidth:1.5,borderDash:[6,3]}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{
+        label:ctx=>fmtK(ctx.raw),
+        afterBody:items=>{
+          const i=items[0]?.dataIndex;
+          if(i!==undefined){
+            const r=rows[i];
+            const lines=[`Phase: ${r.phase.toUpperCase()}`];
+            if(r.monthlyIncome)lines.push(`Income: ${fmtM(Math.round(r.monthlyIncome))}/mo`);
+            lines.push(`Real CAGR: ${r.realCAGR.toFixed(1)}%`);
+            return lines;
+          }
+        }
+      }}},
+      scales:{
+        y:{ticks:{callback:v=>fmtK(v),font:{size:10},maxTicksLimit:8},grid:{color:'rgba(0,0,0,0.04)'}},
+        x:{ticks:{autoSkip:true,maxTicksLimit:15,font:{size:9}},grid:{display:false}}
+      }
+    }
+  });
+
+  // Stacked bar
+  const gainsData=rows.map(r=>Math.max(0,r.corpus-r.invested));
+  const exInv=rows.map(()=>existingVal>0?(existingCost||existingVal):0);
+  charts['c-stack']=new Chart(g('c-stack'),{
+    type:'bar',
+    data:{labels,datasets:[
+      {label:'Existing cost',data:exInv,backgroundColor:'rgba(42,107,79,0.28)'},
+      {label:'New invested',data:invData.map((v,i)=>v-exInv[i]),backgroundColor:'rgba(136,135,128,0.4)'},
+      {label:'Gains',data:gainsData,backgroundColor:rows.map(r=>r.phase==='accum'?'rgba(41,85,160,0.65)':r.phase==='coast'?'rgba(196,124,26,0.65)':'rgba(184,92,42,0.65)')}
+    ]},
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmtK(ctx.raw)}}},
+      scales:{
+        x:{stacked:true,ticks:{autoSkip:true,maxTicksLimit:8,font:{size:9}},grid:{display:false}},
+        y:{stacked:true,ticks:{callback:v=>fmtK(v),font:{size:10}},grid:{color:'rgba(0,0,0,0.04)'}}
+      }
+    }
+  });
+
+  // Withdrawal income
+  const wdRows=rows.filter(r=>r.phase==='withdraw');
+  charts['c-withdraw']=new Chart(g('c-withdraw'),{
+    type:'bar',
+    data:{
+      labels:wdRows.map(r=>`Yr ${r.year}`),
+      datasets:[
+        {label:'Nominal',data:wdRows.map(r=>Math.round(r.monthlyIncome)),backgroundColor:'rgba(107,63,160,0.6)',borderRadius:2},
+        {label:'Real',data:wdRows.map(r=>Math.round(r.realMonthlyIncome)),backgroundColor:'rgba(107,63,160,0.22)',borderRadius:2}
+      ]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmtM(ctx.raw)+'/mo'}}},
+      scales:{
+        x:{ticks:{autoSkip:true,maxTicksLimit:8,font:{size:9}},grid:{display:false}},
+        y:{ticks:{callback:v=>fmtM(v),font:{size:9},maxTicksLimit:6},grid:{color:'rgba(0,0,0,0.04)'}}
+      }
+    }
+  });
+
+  // SIP step-up
+  const sipRows=rows.filter(r=>r.phase==='accum');
+  charts['c-sip']=new Chart(g('c-sip'),{
+    type:'bar',
+    data:{
+      labels:sipRows.map(r=>`Yr ${r.year}`),
+      datasets:[{label:'Monthly SIP',data:sipRows.map(r=>r.monthlySip),backgroundColor:'rgba(184,92,42,0.6)',borderRadius:2}]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmtM(ctx.raw)+'/mo'}}},
+      scales:{
+        x:{ticks:{autoSkip:true,maxTicksLimit:8,font:{size:9}},grid:{display:false}},
+        y:{ticks:{callback:v=>fmtM(v),font:{size:9},maxTicksLimit:6},grid:{color:'rgba(0,0,0,0.04)'}}
+      }
+    }
+  });
+
+  // Pie
+  const exCard=g('existing-breakdown-card');
+  if(existingVal>0){
+    exCard.style.display='';
+    const sipTotal=accumEndRow.newInvested-lumpsum;
+    const pd=[existingVal,lumpsum,sipTotal].filter(v=>v>0);
+    const pl=['Existing','Fresh lumpsum',`SIPs (${accumYrs}yr)`].filter((_,i)=>[existingVal,lumpsum,sipTotal][i]>0);
+    const pc=['#2a6b4f','#2955a0','#b85c2a'];
+    charts['c-pie']=new Chart(g('c-pie'),{
+      type:'doughnut',
+      data:{labels:pl,datasets:[{data:pd,backgroundColor:pc,borderWidth:2,borderColor:'#f5f2eb'}]},
+      options:{responsive:false,cutout:'65%',plugins:{legend:{display:false},tooltip:{callbacks:{label:ctx=>fmtK(ctx.raw)}}}}
+    });
+    g('pie-legend').innerHTML=pl.map((l,i)=>`
+      <div style="display:flex;align-items:center;gap:7px;">
+        <div style="width:9px;height:9px;border-radius:2px;background:${pc[i]};flex-shrink:0;"></div>
+        <div><div style="font-weight:500;font-size:11px;">${l}</div><div style="font-size:10px;color:var(--muted)">${fmtK(pd[i])}</div></div>
+      </div>`).join('');
+  } else { exCard.style.display='none'; }
+}
+
+syncSliders();
+run();
+</script>
+</body>
+</html>
